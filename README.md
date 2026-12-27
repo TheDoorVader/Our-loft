@@ -14,6 +14,10 @@ Rooms, chat and invite links are stored on Cloudflare, never in this repository.
 - `public/camera.js` damped camera. `public/fx.js` particles, weather, bloom, light shafts. `public/physics.js` toys, using cannon-es (MIT).
 - `public/net.js` connection to the server. `public/watch.js` watching videos together.
 
+## Today
+
+`public/today.js` is the daily question, selfies and drawing board. Days turn over at midnight in the time zone of whoever opened it first (`home/day`). Questions are in `public/questions.js`: only add to the end, so past days keep theirs. Selfies are stored in the home's own database on Cloudflare, never in this repository.
+
 ## Credits
 
 Character engine: HumanForge (MIT). Bodies, hair and clothes: MakeHuman community assets (CC0, see `public/human/CREDITS.md`). Face points: MediaPipe Face Mesh by Google (Apache 2.0).

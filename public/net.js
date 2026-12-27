@@ -6,12 +6,14 @@ const newId = n => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.get
 const q = new URLSearchParams(location.search); let key = (q.get('k') || '').toLowerCase(); if (!KEY.test(key)) key = get('loft.key') || '';
 const say = t => $('hiP').textContent = t, show = (...b) => $('hiB').replaceChildren(...b), btn = (t, c, f) => { const b = document.createElement('button'); b.textContent = t; b.className = c; b.onclick = f; return b; };
 let ws, uid = '', peer = '', docs = new Map(), n = 0, up = false, skew = 0, started = false, myP = null, retry = 0;
+const DAILY = /^(ask|snap|draw)\//; let inbox = {};
 const pend = new Map(), subs = new Set(), peers = new Map(), topics = [], watchers = [];
 const fire = col => { for (const s of subs) if (s.col === col) s.run(); }, firePeers = () => { const o = { peers: list() }; watchers.forEach(f => f(o)); };
 const list = () => [{ peer, by: uid, isMe: true, sameTab: true, kind: 'viewer', presence: myP || {}, updatedAt: 0 }, ...peers.values()];
 const mkPeer = m => ({ peer: m.peer, by: m.by, isMe: m.by === uid, sameTab: false, kind: 'viewer', presence: m.p || {}, updatedAt: Date.now() });
 const send = o => { if (up) ws.send(JSON.stringify(o)); };
 window.loftNow = () => Date.now() + skew;
+window.loftPhoto = async (method, d, u, body) => { const r = await fetch(`/api/photo?d=${d}&u=${encodeURIComponent(u)}`, { method, body, headers: { 'x-loft-key': key }, cache: 'no-store' }); if (!r.ok) throw Object.assign(new Error('photo'), { status: r.status }); return method === 'GET' ? r.blob() : r.json(); };
 window.loftLink = () => location.origin + '/?k=' + key;
 function connect() {
   ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws?k=' + key); let beat, alive = 1;
@@ -19,11 +21,12 @@ function connect() {
   ws.onmessage = e => {
     alive = 1; if (e.data === 'pong') return; const m = JSON.parse(e.data);
     if (m.t === 'all') {
-      up = true; retry = 0; peer = m.peer; skew = m.now - Date.now(); docs = new Map(Object.entries(m.docs)); peers.clear(); for (const p of m.peers) peers.set(p.peer, mkPeer(p));
+      up = true; retry = 0; peer = m.peer; skew = m.now - Date.now(); { const old = [...docs].filter(([k]) => DAILY.test(k)); docs = new Map([...Object.entries(m.docs), ...old]); inbox = {}; } peers.clear(); for (const p of m.peers) peers.set(p.peer, mkPeer(p));
       for (const [i, p] of pend) { p.d ? docs.set(p.k, p.d) : docs.delete(p.k); send({ t: 'set', n: i, k: p.k, d: p.d }); }
       if (uid) { send({ t: 'who', u: uid }); if (myP) send({ t: 'p', p: myP }); }
       document.body.classList.remove('lost'); if (!started) { started = true; who(); } else { ['home', 'rooms', 'items', 'people', 'chat'].forEach(fire); firePeers(); }
-    } else if (m.t === 'doc') { m.d ? docs.set(m.k, m.d) : docs.delete(m.k); fire(m.k.split('/')[0]); }
+    } else if (m.t === 'more') { Object.assign(inbox, m.docs); if (!m.end) return; const busy = new Set([...pend.values()].map(p => p.k)); for (const k of [...docs.keys()]) if (DAILY.test(k) && !busy.has(k) && !inbox[k]) docs.delete(k); for (const k in inbox) if (!busy.has(k)) docs.set(k, inbox[k]); inbox = {}; ['ask', 'snap', 'draw'].forEach(fire); }
+    else if (m.t === 'doc') { m.d ? docs.set(m.k, m.d) : docs.delete(m.k); fire(m.k.split('/')[0]); }
     else if (m.t === 'ok' || m.t === 'no') { const p = pend.get(m.n); pend.delete(m.n); if (p) m.t === 'ok' ? p.ok() : p.no({ code: m.code, message: m.code }); }
     else if (m.t === 'p') { peers.set(m.peer, mkPeer(m)); firePeers(); }
     else if (m.t === 'bye') { peers.delete(m.peer); firePeers(); }
@@ -52,7 +55,7 @@ function who() {
   if (mine && (docs.has('people/' + mine) || !ppl.length)) return go(mine); if (!ppl.length) return go(newId(12));
   say('Welcome home. Who are you?'); show(...ppl.map(([k, d]) => btn(String(d.name || 'Someone').slice(0, 20), 'big', () => go(k.slice(7)))), btn('Someone new', 'quiet', () => go(newId(12))));
 }
-function start() { const s = document.createElement('script'); s.src = 'game.js'; s.onload = () => { const w = document.createElement('script'); w.src = 'watch.js'; document.body.append(w); }; document.body.append(s); }
+function start() { const s = document.createElement('script'); s.src = 'game.js'; s.onload = () => { const w = document.createElement('script'); w.src = 'watch.js'; document.body.append(w); const t = document.createElement('script'); t.src = 'today.js'; document.body.append(t); }; document.body.append(s); }
 
 // invite and install
 let inst = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); inst = e; $('inst').hidden = false; }); addEventListener('appinstalled', () => $('inst').hidden = true);
