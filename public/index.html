@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Our Loft</title>
+<meta name="description" content="A cosy home for two.">
+<meta name="robots" content="noindex"><meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="/app.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#4a1a3c"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Our Loft"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Yeseva+One&display=swap">
+<style>
+:root{color-scheme:light;--ink:#3a1730;--soft:#7d5a70;--paper:#fff4f1;--card:#ffe3df;--line:#f0c9c6;--hot:#c72c5b;--deep:#4a1a3c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;background:#e9a79b;color:var(--ink);font:500 16px/1.45 Figtree,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+h1,h2{font-family:"Yeseva One",Georgia,serif;font-weight:400;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;min-height:44px;padding:0 14px;border-radius:14px}
+input{font-size:16px;border:2px solid var(--line);background:#fff;border-radius:14px;min-height:46px;padding:0 14px;-webkit-user-select:text;user-select:text}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.big{background:var(--hot);color:#fff;font-weight:700;padding:0 22px;min-height:50px}
+.quiet{background:var(--card);font-weight:600}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#sky{position:absolute;inset:0;transition:background 1.2s}
+#c{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tag{position:absolute;left:0;top:0;text-align:center;width:220px;margin-left:-110px;will-change:transform}
+.tag b{display:inline-block;background:rgba(74,26,60,.82);color:#fff;font-size:13px;font-weight:600;border-radius:99px;padding:2px 10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag p{margin:0 auto 5px;width:fit-content;max-width:210px;background:#fff;border-radius:16px 16px 16px 5px;padding:7px 12px;font-size:15px;line-height:1.3;box-shadow:0 3px 0 rgba(74,26,60,.16);overflow-wrap:anywhere}
+#top{position:absolute;left:0;right:0;top:0;padding:12px 14px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+#top>*{pointer-events:auto}
+#who{color:var(--deep);background:var(--paper);border-radius:18px;padding:8px 15px 9px;margin-right:auto;box-shadow:0 3px 0 rgba(74,26,60,.18)}#who h1{font-size:22px}#who span{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;margin-top:1px}
+#who i{width:9px;height:9px;border-radius:9px;background:#a98a9b;flex:none}#who.on i{background:#1f9d62}
+.pill{background:var(--paper);border-radius:99px;min-width:44px;padding:0 11px;display:grid;place-items:center;box-shadow:0 3px 0 rgba(74,26,60,.18)}
+claude-share{--claude-background:var(--paper);--claude-color:var(--ink);--claude-height:44px;--claude-radius:99px}
+#dock{position:absolute;left:0;right:0;bottom:0;padding:8px 10px 12px;display:flex;justify-content:center;gap:4px;background:var(--deep);color:#fff}
+#dock button{flex:1;max-width:120px;padding:5px 2px;display:grid;justify-items:center;gap:2px;font-size:13px;font-weight:600;position:relative}
+#dock button.on{background:var(--hot)}
+#dock em{position:absolute;top:1px;right:calc(50% - 24px);background:#ffcf5c;color:var(--ink);font-style:normal;font-size:13px;line-height:19px;min-width:19px;border-radius:19px;padding:0 5px}
+</style>
+<div id="sky"></div><canvas id="c" tabindex="0" aria-label="Your loft in 3D. Tap the floor to walk, tap furniture to use it."></canvas><div id="tags"></div>
+<header id="top"><div id="who"><h1 id="homeName">Our loft</h1><span><i></i><u id="status" style="text-decoration:none">Finding the keys…</u></span></div>
+<button class="pill" id="timeBtn" aria-label="Change the time of day"></button><button class="pill" id="inst" hidden aria-label="Install the app"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg></button><button class="pill" id="invite" aria-label="Invite someone"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
+<nav id="dock"></nav>
+<style>
+#sheet{position:absolute;left:0;right:0;bottom:0;height:min(56%,480px);background:var(--paper);border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 0 rgba(74,26,60,.14)}
+#sheet header{display:flex;align-items:center;gap:8px;padding:12px 10px 8px 18px}#sheet header h2{flex:1;font-size:23px}
+#body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 20px;-webkit-overflow-scrolling:touch}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 16px 10px;flex:none;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}
+.tabs button,.chips button{flex:none;background:var(--card);font-weight:600;font-size:15px;border-radius:99px}
+.tabs button.on,.chips button.on{background:var(--deep);color:#fff}
+.lab{font-weight:700;font-size:15px;margin:14px 0 7px;display:flex;justify-content:space-between}.lab:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.sw{display:flex;flex-wrap:wrap;gap:4px}
+.sw button{width:44px;padding:5px;border-radius:50%}.sw button::before{content:"";display:block;width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 2px rgba(58,23,48,.16)}.sw button.on::before{box-shadow:0 0 0 3px var(--paper),0 0 0 6px var(--hot)}
+input[type=range]{width:100%;accent-color:var(--hot);padding:0;border:0;background:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}
+.grid button{background:var(--card);border-radius:18px;padding:6px 6px 9px;font-size:13px;line-height:1.2;font-weight:600;min-height:128px;display:flex;flex-direction:column;align-items:center}
+.grid canvas{width:88px;height:88px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>input{flex:1 1 140px}
+.step{display:flex;align-items:center;background:var(--card);border-radius:14px;flex:1 1 140px}.step span{flex:1;text-align:center;font-weight:700;line-height:1.15}.step small{display:block;font-weight:500;font-size:13px;color:var(--soft)}.step button{font-size:24px;width:46px;padding:0}
+#plan{width:100%;height:210px;background:var(--deep);border-radius:18px;touch-action:none;display:block}
+#roomIn{width:100%}
+#log{display:flex;flex-direction:column;gap:6px;min-height:100%;justify-content:flex-end}
+#log div{max-width:82%;width:fit-content;background:var(--card);border-radius:16px 16px 16px 5px;padding:8px 13px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}#log div.me{align-self:flex-end;background:var(--hot);color:#fff;border-radius:16px 16px 5px 16px}#log small{display:block;font-size:13px;opacity:.85}
+#say{display:flex;gap:8px;padding:8px 12px 12px;border-top:2px solid var(--line)}#say input{flex:1}
+.note{color:var(--soft);font-size:14px;margin:8px 0}
+#edit{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-radius:22px 22px 0 0;padding:12px 12px 14px;box-shadow:0 -6px 0 rgba(74,26,60,.14)}
+#edit h2{font-size:20px;padding:0 6px 8px;display:flex;align-items:center;gap:8px}#edit h2 span{flex:1}#edit h2 button{font:700 16px Figtree,system-ui,sans-serif}
+#tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(50px,1fr));gap:5px}#tools button{background:var(--card);padding:7px 2px;font-size:13px;font-weight:600;display:grid;justify-items:center;gap:3px}
+#cols{padding:4px 6px 0;max-height:190px;overflow-y:auto}
+#toast{position:absolute;left:50%;top:80px;transform:translateX(-50%);background:var(--deep);color:#fff;border-radius:16px;padding:10px 18px;font-weight:600;font-size:15px;max-width:min(88%,420px);width:max-content;text-align:center;transition:opacity .3s;pointer-events:none}
+#toast.off{opacity:0}
+#hello{position:absolute;inset:0;background:linear-gradient(#4a1a3c 0 45%,#c72c5b);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:28px;text-align:center}
+#hello h1{font-size:46px}#hello p{margin:0;max-width:34ch}#hello svg{width:min(62vw,260px)}#hello .big{background:#fff;color:var(--hot)}#hello .quiet{background:rgba(255,255,255,.18);color:#fff}
+#acts{position:absolute;left:0;right:0;bottom:78px;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:0 12px 10px}#acts button{background:var(--paper);font-weight:600;font-size:15px;border-radius:99px;box-shadow:0 3px 0 rgba(74,26,60,.18)}
+#stand{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;background:var(--paper);font-weight:700;border-radius:99px;box-shadow:0 3px 0 rgba(74,26,60,.18)}
+@media(min-width:820px){#sheet,#edit{left:auto;right:16px;bottom:96px;width:400px;border-radius:22px}#sheet{height:auto;top:76px}}
+</style>
+<button id="stand" hidden>Get up</button><div id="acts" hidden></div>
+<section id="sheet" hidden><header><h2 id="shT"></h2><span id="shX" class="row"></span><button class="quiet" id="shC">Done</button></header><div class="tabs" id="tabs"></div><div id="body"></div><form id="say" hidden><input id="sayIn" maxlength="280" autocomplete="off" placeholder="Say something" aria-label="Message"><button class="big">Send</button></form></section>
+<section id="edit" hidden><h2><span id="edN"></span><button class="big" id="edOK">Done</button></h2><div id="tools"></div><div id="cols" hidden></div></section>
+<style>
+#top{padding:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 0 max(14px,env(safe-area-inset-left))}
+#dock,#edit{padding-bottom:max(12px,env(safe-area-inset-bottom))}#say{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#acts{bottom:calc(78px + env(safe-area-inset-bottom))}#stand{bottom:calc(92px + env(safe-area-inset-bottom))}#toast{z-index:5;top:max(80px,calc(68px + env(safe-area-inset-top)))}
+body.lost::after{content:"Reconnecting…";position:absolute;left:14px;top:max(84px,calc(74px + env(safe-area-inset-top)));background:var(--hot);color:#fff;font-weight:600;font-size:14px;border-radius:99px;padding:4px 12px}
+#watch{position:absolute;left:0;right:0;top:0;background:var(--deep);color:#fff;padding:max(8px,env(safe-area-inset-top)) 10px 10px;border-radius:0 0 22px 22px;box-shadow:0 6px 0 rgba(74,26,60,.2)}
+#watch header{display:flex;align-items:center;gap:8px;padding:0 2px 6px 8px}#watch h2{flex:1;font-size:21px}#watch .quiet{background:rgba(255,255,255,.16);color:#fff}
+#wScreen{aspect-ratio:16/9;background:#1d0b18;border-radius:14px;overflow:hidden;display:grid;place-items:center}#wScreen>*{width:100%;height:100%;border:0}#wScreen p{height:auto;padding:20px;margin:0;text-align:center}
+#watch form{display:flex;gap:6px;margin-top:8px}#watch form input{flex:1;color:var(--ink)}
+@media(min-width:820px){#watch{left:50%;right:auto;transform:translateX(-50%);width:min(58vw,1000px,calc((100vh - 300px)*1.78));border-radius:0 0 22px 22px}}
+@media(max-height:500px){#watch{right:auto;width:min(60vw,130vh)}#watch form{display:none}}
+</style>
+<section id="watch" hidden><header><h2>Watch together</h2><button class="quiet" id="wStop" hidden>Stop</button><button class="quiet" id="wClose">Close</button></header><div id="wScreen"></div><form id="wForm"><input id="wLink" placeholder="YouTube link" aria-label="YouTube link" autocomplete="off"><button class="big">Play</button><button type="button" class="quiet" id="wFile">File</button></form><input type="file" id="wPick" accept="video/*" hidden></section>
+<input type="file" id="photo" accept="image/*" hidden>
+<div id="toast" class="off" role="status"></div>
+<section id="hello"><svg viewBox="0 0 260 190" aria-hidden="true"><path d="M20 82 130 18l110 64v100H20z" fill="#ffcf9e"/><path d="M130 18 240 82v100H130z" fill="#f2a888"/><path d="m8 86 122-72 122 72" fill="none" stroke="#fff4f1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 92h70v50H40z" fill="#5b3a78"/><path d="M40 92h70v50H40zM75 92v50M40 117h70" fill="none" stroke="#3a1730" stroke-width="5"/><path d="M154 182v-66a24 24 0 0 1 48 0v66z" fill="#4a1a3c"/><circle cx="192" cy="150" r="4" fill="#ffcf5c"/><circle cx="62" cy="152" r="9" fill="#ffe0c8"/><path d="M50 182c0-26 24-26 24 0z" fill="#2f5a63"/><circle cx="92" cy="155" r="9" fill="#d69c74"/><path d="M80 182c0-24 24-24 24 0z" fill="#c72c5b"/></svg><h1>Our loft</h1><p id="hiP">Unlocking the front door…</p><div class="row" id="hiB" style="justify-content:center"></div></section>
+<script src="three.min.js"></script>
+<script src="kit.js"></script><script src="furniture.js"></script><script src="avatar.js"></script><script src="starter.js"></script><script src="world.js"></script><script src="net.js"></script>
+</body></html>

@@ -1,0 +1,9 @@
+{
+  // Change "name" to change the first part of your web address
+  "name": "our-loft",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-01-01",
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [{ "name": "HOME", "class_name": "Home" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Home"] }]
+}
