@@ -10,6 +10,10 @@ Rooms, chat and invite links are stored on Cloudflare, never in this repository.
 
 ## Code map
 
-- `public/game.js` app logic, input, panels. `public/world.js` rooms, walls and paths. `public/furniture.js` and `public/toys.js` the catalogue. `public/avatar.js` characters.
+- `public/game.js` app logic, input, panels. `public/world.js` rooms, walls and paths. `public/furniture.js` and `public/toys.js` the catalogue. `public/people.js` the realistic characters, built on `public/human-core.js` and the art in `public/human/`. `public/facemesh/` finds the points of a face for Match my face; the photo stays on the device.
 - `public/camera.js` damped camera. `public/fx.js` particles, weather, bloom, light shafts. `public/physics.js` toys, using cannon-es (MIT).
 - `public/net.js` connection to the server. `public/watch.js` watching videos together.
+
+## Credits
+
+Character engine: HumanForge (MIT). Bodies, hair and clothes: MakeHuman community assets (CC0, see `public/human/CREDITS.md`). Face points: MediaPipe Face Mesh by Google (Apache 2.0).

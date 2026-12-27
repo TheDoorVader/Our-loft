@@ -1,0 +1,3 @@
+MediaPipe Face Mesh 0.4.1633559619, (c) Google, Apache License 2.0
+https://github.com/google/mediapipe  https://www.apache.org/licenses/LICENSE-2.0
+Runs in the browser. Photos are not uploaded.

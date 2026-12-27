@@ -42,7 +42,7 @@ class ParticleField {
 const QUAD = new T.PlaneGeometry(2, 2), FSV = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 class Bloom { // draws only glowing things, hidden correctly behind solid ones, at quarter size, then blurs and adds them on top
   constructor(r) {
-    this.r = r; this.black = new T.MeshBasicMaterial({ color: 0 }); this.black.colorWrite = false; const o = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, encoding: r.outputEncoding }; this.t = [0, 1, 2, 3, 4].map(i => new T.WebGLRenderTarget(4, 4, { ...o, depthBuffer: !i, stencilBuffer: false }));
+    this.r = r; this.black = new T.MeshBasicMaterial({ color: 0 }); this.black.colorWrite = false; this.blackS = new T.MeshBasicMaterial({ color: 0, skinning: true, side: T.DoubleSide }); this.blackS.colorWrite = false; const o = { minFilter: T.LinearFilter, magFilter: T.LinearFilter, encoding: r.outputEncoding }; this.t = [0, 1, 2, 3, 4].map(i => new T.WebGLRenderTarget(4, 4, { ...o, depthBuffer: !i, stencilBuffer: false }));
     this.blur = new T.ShaderMaterial({ uniforms: { t: { value: null }, d: { value: new T.Vector2() } }, vertexShader: FSV, fragmentShader: 'uniform sampler2D t;uniform vec2 d;varying vec2 v;void main(){vec4 c=texture2D(t,v)*.227;c+=(texture2D(t,v+d*1.385)+texture2D(t,v-d*1.385))*.316;c+=(texture2D(t,v+d*3.231)+texture2D(t,v-d*3.231))*.07;gl_FragColor=c;}', depthTest: false, depthWrite: false });
     this.mix = new T.ShaderMaterial({ uniforms: { a: { value: null }, b: { value: null }, k: { value: 1 } }, vertexShader: FSV, fragmentShader: 'uniform sampler2D a,b;uniform float k;varying vec2 v;void main(){vec3 c=(texture2D(a,v).rgb*.55+texture2D(b,v).rgb*.95)*k;gl_FragColor=vec4(c,0.);}', depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor });
     this.q = new T.Mesh(QUAD, this.blur); this.q.frustumCulled = false; this.s = new T.Scene(); this.s.add(this.q); this.c = new T.Camera();
@@ -51,7 +51,7 @@ class Bloom { // draws only glowing things, hidden correctly behind solid ones, 
   pass(mat, to) { this.q.material = mat; this.r.setRenderTarget(to); this.r.render(this.s, this.c); }
   render(scene, cam, k) {
     const r = this.r, [a, b, c, d, e] = this.t, m = cam.layers.mask, au = r.shadowMap.autoUpdate, ac = r.autoClear, B = this.blur.uniforms; r.shadowMap.autoUpdate = false;
-    r.setRenderTarget(a); r.setClearColor(0, 0); r.clear(); r.autoClear = false; cam.layers.set(0); scene.overrideMaterial = this.black; r.render(scene, cam); scene.overrideMaterial = null; cam.layers.set(1); r.render(scene, cam); cam.layers.mask = m;
+    r.setRenderTarget(a); r.setClearColor(0, 0); r.clear(); r.autoClear = false; cam.layers.set(0); scene.overrideMaterial = this.black; r.render(scene, cam); cam.layers.set(4); scene.overrideMaterial = this.blackS; r.render(scene, cam); scene.overrideMaterial = null; cam.layers.set(1); r.render(scene, cam); cam.layers.mask = m;
     const go = (src, dst, x, y) => { B.t.value = src.texture; B.d.value.set(x / dst.width, y / dst.height); this.pass(this.blur, dst); };
     go(a, b, 1, 0); go(b, c, 0, 1); go(c, d, 1.3, 0); go(d, e, 0, 1.3); go(e, d, 2.2, 0); go(d, e, 0, 2.2);
     this.mix.uniforms.a.value = c.texture; this.mix.uniforms.b.value = e.texture; this.mix.uniforms.k.value = k; this.pass(this.mix, null); r.autoClear = ac; r.shadowMap.autoUpdate = au;
