@@ -25,7 +25,7 @@ function mark() {
 }
 
 // ---- the question
-const answer = x => { const t = x.trim().slice(0, 400); if (!t) return; draft = null; save('ask', day + '_' + me, { by: me, t: now(), x: t }); D.ask.set(day + '_' + me, { by: me, t: now(), x: t }); L.chime(); draw(); mark(); hidePrompt(); };
+const answer = x => { const t = x.trim().slice(0, 400); if (!t) return; draft = null; save('ask', day + '_' + me, { by: me, t: now(), x: t }); D.ask.set(day + '_' + me, { by: me, t: now(), x: t }); L.chime(); draw(); mark(); hidePrompt(); self.loftPush?.nudge('answer'); };
 const save = (c, id, d) => { const p = db.doc(c + '/' + id); return (d ? p.set(d) : p.delete()).catch(e => { D[c].delete(id); note(e.code === 'quota_exceeded' ? 'The board is full for today.' : 'That did not save. Try again.'); draw(); }); };
 const said = (id, x) => el('div', { className: 'ans' + (id === me ? ' me' : '') }, el('small', { textContent: name(id) }), x);
 function drawQuestion() {
@@ -60,7 +60,7 @@ pick.onchange = async () => {
   } catch { note('That photo could not be opened. Try taking it again.'); } finally { URL.revokeObjectURL(u); }
 };
 const dropShot = () => { if (shot) URL.revokeObjectURL(shot.u); shot = null; };
-async function sendShot() { if (!shot || sending) return; sending = true; draw(); const d = day; try { const s = await loftPhoto('PUT', d, me, shot.b); D.snap.set(d + '_' + me, s); dropShot(); L.chime(); note(others().length ? 'Selfie sent' : 'Selfie saved. It will be here when someone joins you.'); } catch { note('Your selfie did not send. Check your connection and try again.'); } sending = false; if (on && tab === 'Selfie') draw(); mark(); }
+async function sendShot() { if (!shot || sending) return; sending = true; draw(); const d = day; try { const s = await loftPhoto('PUT', d, me, shot.b); D.snap.set(d + '_' + me, s); dropShot(); L.chime(); self.loftPush?.nudge('selfie'); note(others().length ? 'Selfie sent' : 'Selfie saved. It will be here when someone joins you.'); } catch { note('Your selfie did not send. Check your connection and try again.'); } sending = false; if (on && tab === 'Selfie') draw(); mark(); }
 function drawSelfie() {
   const m = get('snap', day, me), a = on1('snap', day).filter(x => x.id !== me);
   if (shot) return $('body').replaceChildren(el('img', { className: 'shot', src: shot.u, alt: 'The selfie you are about to send' }), el('div', { className: 'row mid' }, el('button', { className: 'quiet', textContent: 'Retake', disabled: sending, onclick: () => pick.click() }), el('button', { className: 'big', id: 'sendShot', textContent: sending ? 'Sending…' : m ? 'Replace today\'s' : 'Send', disabled: sending, onclick: sendShot }), el('button', { className: 'quiet', textContent: 'Cancel', disabled: sending, onclick: () => { dropShot(); draw(); } })));
@@ -111,7 +111,7 @@ function prompt() {
   if (on || get('ask', day, me) || LS.get('asked') === day || !L.isReady() || !L.me() || !$('hello').hidden || !$('sheet').hidden || !$('edit').hidden || !$('watch').hidden) return;
   LS.set('asked', day); const who = on1('ask', day).filter(x => x.id !== me).map(x => name(x.id)); card.replaceChildren(el('small', { textContent: who.length ? `${who.join(' and ')} answered today's question` : 'Today\'s question' }), el('p', { textContent: question(day) }), el('div', { className: 'row' }, el('button', { className: 'big', textContent: 'Answer', onclick: () => { hidePrompt(); tab = 'Question'; L.setMode('today'); } }), el('button', { className: 'quiet', textContent: 'Later', onclick: hidePrompt }))); card.hidden = false;
 }
-self.loftToday = { mode(m) { if (m) hidePrompt(); const was = on; if (was && m !== 'today') finish(); on = m === 'today'; if (on) open(); else { cv = null; if (was) mark(); } }, open: t => { tab = t; L.setMode('today'); } };
+self.loftToday = { mode(m) { if (m) hidePrompt(); const was = on; if (was && m !== 'today') finish(); on = m === 'today'; if (on) open(); else { cv = null; if (was) mark(); } }, day: () => day || today(), open: t => { tab = t; L.setMode('today'); } };
 function news(c, k, v) { // something arrived while we are here
   const u = v.by; if (u === me || k.slice(0, 10) !== day || now() < quietUntil) return; if (c === 'ask') note(get('ask', day, me) ? `${name(u)} answered today's question` : `${name(u)} answered today's question. Answer to see it.`); if (c === 'snap') note(`${name(u)} sent today's selfie`); if (c === 'draw') { if (on && tab === 'Draw' || seen.draw === day) return; seen.draw = day; note(`${name(u)} is drawing on the board`); } L.chime();
 }

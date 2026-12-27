@@ -1,0 +1,2 @@
+World and state outlines: Natural Earth and US Census Bureau (public domain), via world-atlas and us-atlas.
+Town names and positions: GeoNames, https://www.geonames.org, Creative Commons Attribution 4.0.

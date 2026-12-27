@@ -18,6 +18,10 @@ Rooms, chat and invite links are stored on Cloudflare, never in this repository.
 
 `public/today.js` is the daily question, selfies and drawing board. Days turn over at midnight in the time zone of whoever opened it first (`home/day`). Questions are in `public/questions.js`: only add to the end, so past days keep theirs. Selfies are stored in the home's own database on Cloudflare, never in this repository.
 
+## Our things
+
+`public/ours.js` is love notes, the calendar, memory wall, map, pet, garden, date jar, slow dance and Thinking of you. `public/ours3d.js` is how they look in the loft. `src/push.js` sends phone notifications; each home makes its own signing key and keeps it in its database.
+
 ## Credits
 
-Character engine: HumanForge (MIT). Bodies, hair and clothes: MakeHuman community assets (CC0, see `public/human/CREDITS.md`). Face points: MediaPipe Face Mesh by Google (Apache 2.0).
+Map outlines: Natural Earth and US Census Bureau. Town names: GeoNames (CC BY 4.0). Character engine: HumanForge (MIT). Bodies, hair and clothes: MakeHuman community assets (CC0, see `public/human/CREDITS.md`). Face points: MediaPipe Face Mesh by Google (Apache 2.0).
