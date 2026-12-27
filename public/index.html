@@ -43,7 +43,7 @@ claude-share{--claude-background:var(--paper);--claude-color:var(--ink);--claude
 </style>
 <div id="sky"></div><canvas id="c" tabindex="0" aria-label="Your loft in 3D. Tap the floor to walk, tap furniture to use it."></canvas><div id="tags"></div>
 <header id="top"><div id="who"><h1 id="homeName">Our loft</h1><span><i></i><u id="status" style="text-decoration:none">Finding the keys…</u></span></div>
-<button class="pill" id="timeBtn" aria-label="Change the time of day"></button><button class="pill" id="inst" hidden aria-label="Install the app"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg></button><button class="pill" id="invite" aria-label="Invite someone"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
+<button class="pill" id="timeBtn" aria-label="Light, weather and graphics"></button><button class="pill" id="inst" hidden aria-label="Install the app"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></svg></button><button class="pill" id="invite" aria-label="Invite someone"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
 <nav id="dock"></nav>
 <style>
 #sheet{position:absolute;left:0;right:0;bottom:0;height:min(56%,480px);background:var(--paper);border-radius:22px 22px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 0 rgba(74,26,60,.14)}
@@ -100,5 +100,5 @@ body.lost::after{content:"Reconnecting…";position:absolute;left:14px;top:max(8
 <div id="toast" class="off" role="status"></div>
 <section id="hello"><svg viewBox="0 0 260 190" aria-hidden="true"><path d="M20 82 130 18l110 64v100H20z" fill="#ffcf9e"/><path d="M130 18 240 82v100H130z" fill="#f2a888"/><path d="m8 86 122-72 122 72" fill="none" stroke="#fff4f1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M40 92h70v50H40z" fill="#5b3a78"/><path d="M40 92h70v50H40zM75 92v50M40 117h70" fill="none" stroke="#3a1730" stroke-width="5"/><path d="M154 182v-66a24 24 0 0 1 48 0v66z" fill="#4a1a3c"/><circle cx="192" cy="150" r="4" fill="#ffcf5c"/><circle cx="62" cy="152" r="9" fill="#ffe0c8"/><path d="M50 182c0-26 24-26 24 0z" fill="#2f5a63"/><circle cx="92" cy="155" r="9" fill="#d69c74"/><path d="M80 182c0-24 24-24 24 0z" fill="#c72c5b"/></svg><h1>Our loft</h1><p id="hiP">Unlocking the front door…</p><div class="row" id="hiB" style="justify-content:center"></div></section>
 <script src="three.min.js"></script>
-<script src="kit.js"></script><script src="furniture.js"></script><script src="avatar.js"></script><script src="starter.js"></script><script src="world.js"></script><script src="net.js"></script>
+<script src="cannon.min.js"></script><script src="kit.js"></script><script src="furniture.js"></script><script src="toys.js"></script><script src="avatar.js"></script><script src="starter.js"></script><script src="world.js"></script><script src="camera.js"></script><script src="fx.js"></script><script src="physics.js"></script><script src="net.js"></script>
 </body></html>

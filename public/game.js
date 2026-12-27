@@ -56,16 +56,21 @@ const scene = new T.Scene(), camera = new T.PerspectiveCamera(34, 1, .1, 120);
 const envFor = rd => { const s = new T.Scene(); s.add(new T.Mesh(new T.SphereGeometry(10, 16, 12), new T.MeshBasicMaterial({ color: '#8c8288', side: T.BackSide }))); const p = (c, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(2.6), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); }; p('#fff3e0', 0, 8, 2, 8, 6); p('#ffd9b8', -7, 3, 3, 4, 6); p('#cfe2ff', 7, 3, -2, 4, 6); const g = new T.PMREMGenerator(rd), t = g.fromScene(s, .04).texture; g.dispose(); return t; };
 scene.environment = envFor(renderer);
 const hemi = new T.HemisphereLight('#ffffff', '#b58c86', .5), sun = new T.DirectionalLight('#fff2dc', 1.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .03; Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 50 }); scene.add(hemi, sun, sun.target);
+const fx = new FX(renderer, scene), rig = new CameraRig(camera); camera.layers.enable(1); camera.layers.enable(3); renderer.shadowMap.autoUpdate = false;
 const lamps = [...Array(5)].map(() => { const l = new T.PointLight('#ffcc88', 0, 7, 1.6); scene.add(l); return l; });
+for (const l of [hemi, sun, ...lamps]) l.layers.enableAll();
 const house = new House(scene), itemsG = new T.Group(), actorsG = new T.Group(); scene.add(itemsG, actorsG);
-const TIMES = { day: { h: .38, s: 1.15, sc: '#fff3df', hc: '#ffffff', env: .42, bg: ['#7cc0dc', '#cfe8e6', '#fbe3cf'], glass: '#d7eef7', lamp: .3, ex: .92 }, sunset: { h: .4, s: 1.2, sc: '#ffb27d', hc: '#ffd9d0', env: .42, bg: ['#7d5a9a', '#e8838a', '#ffc58f'], glass: '#ffc39a', lamp: .8, ex: 1 }, night: { h: .22, s: .34, sc: '#a9b8ff', hc: '#aab4ff', env: .2, bg: ['#120f33', '#2f2358', '#6a3a6e'], glass: '#2a2f62', lamp: 1.55, ex: 1.08 } };
+const TIMES = { day: { h: .38, s: 1.15, sc: '#fff3df', hc: '#ffffff', env: .42, bg: ['#7cc0dc', '#cfe8e6', '#fbe3cf'], glass: '#d7eef7', lamp: .3, ex: .92 }, sunset: { h: .4, s: 1.2, sc: '#ffb27d', hc: '#ffd9d0', env: .42, bg: ['#7d5a9a', '#e8838a', '#ffc58f'], glass: '#ffc39a', lamp: .8, ex: 1 }, night: { h: .15, s: .26, sc: '#a9b8ff', hc: '#aab4ff', env: .1, bg: ['#120f33', '#2f2358', '#6a3a6e'], glass: '#2a2f62', lamp: 1.15, ex: 1.08 } };
 let timeNow = '';
+let skyKey = '';
+function setSky() { const w = WEATHER[home().weather] ? home().weather : 'none', k = w + timeNow + houseKey + QL().fx; if (k !== skyKey && timeNow && R.size) { skyKey = k; fx.weather(w, timeNow, R, QL().fx); } }
 const allMats = () => [...Object.values(MATS), EDGE, ...Object.values(matC), ...Object.values(patCache)];
 function setTime() {
   let t = home().time || 'auto'; if (!TIMES[t]) { const h = new Date().getHours(); t = h >= 7 && h < 17 ? 'day' : h >= 17 && h < 20 || h === 6 ? 'sunset' : 'night'; }
   const c = TIMES[t]; allMats().forEach(m => { if ('envMapIntensity' in m) m.envMapIntensity = c.env; });
   if (house.glass) house.glass.color.set(c.glass).convertSRGBToLinear();
-  if (t !== timeNow) { timeNow = t; hemi.intensity = c.h; hemi.color.set(c.hc); sun.intensity = c.s; sun.color.set(c.sc); renderer.toneMappingExposure = c.ex; $('sky').style.background = `linear-gradient(${c.bg.join(',')})`; document.body.classList.toggle('night', t !== 'day'); }
+  if (t !== timeNow) { timeNow = t; hemi.intensity = c.h; hemi.color.set(c.hc); sun.intensity = c.s; sun.color.set(c.sc); renderer.toneMappingExposure = c.ex; $('sky').style.background = `linear-gradient(${c.bg.join(',')})`; document.body.classList.toggle('night', t !== 'day'); fx.light(t); }
+  setSky();
   $('timeBtn').innerHTML = icon(IC[TIMES[home().time] ? home().time : 'auto']);
 }
 
@@ -87,19 +92,43 @@ function syncItems() {
   const list = [...store.items].filter(([, i]) => itemOK(i) && R.has(i.m)).sort((a, b) => (DEF[a[1].t].small ? 1 : 0) - (DEF[b[1].t].small ? 1 : 0));
   for (const [id, i] of list) {
     const d = DEF[i.t], c = hexOK(i.c, d.c), c2 = hexOK(i.c2, d.c2), on = d.use && d.use !== 'pet' && d.use !== 'piano' ? isOn(i) : false, look = i.t + c + c2 + on; let n = nodes.get(id);
-    if (!n || n.look !== look) { if (n) itemsG.remove(n.g); const g = meshes(proto(i.t, c, c2, on)); g.traverse(o => o.userData.item = id); itemsG.add(g); n = { g, d, look, id }; nodes.set(id, n); }
+    if (!n || n.look !== look) { if (n) itemsG.remove(n.g); const g = meshes(proto(i.t, c, c2, on)); g.traverse(o => { o.userData.item = id; if (o.isMesh) { if (o.material === MATS.t) o.layers.set(3); else if (o.material === MATS.e || o.material.isMeshBasicMaterial) o.layers.enable(1); } }); itemsG.add(g); n = { g, d, look, id }; nodes.set(id, n); }
     const p = drag && drag.id === id ? drag.p : place(i, d), r = drag && drag.id === id ? drag.r : i.r;
-    if (n.x !== p[0] || n.z !== p[1] || n.r !== r) gridDirty = 1;
+    if (!d.toy && (n.x !== p[0] || n.z !== p[1] || n.r !== r)) gridDirty = 1; n.held = !!(drag && drag.id === id);
     n.x = p[0]; n.z = p[1]; n.r = r; n.on = on; n.i = i;
     n.y = d.rug ? .001 * (k++ % 12) : d.ceil ? H() : d.wall ? clamp(isFinite(i.y) ? i.y : d.wy, 0, H() - .2) : d.small ? topAt(p[0], p[1], id) : 0;
-    n.g.position.set(n.x, n.y, n.z); n.g.rotation.y = r;
+    if (!d.toy || !phys.toys.has(id)) { n.g.position.set(n.x, n.y, n.z); n.g.rotation.y = r; }
   }
   const hk = JSON.stringify([...R]) + H() + [...nodes.values()].filter(n => n.d.wall || n.d.fire).map(n => n.id + n.i.x + n.i.z + n.i.r + n.i.m);
-  if (hk !== houseKey && !drag) { houseKey = hk; house.build(R, H(), busyWall); gridDirty = 1; setTime(); }
-  music();
+  if (hk !== houseKey && !drag) { houseKey = hk; house.build(R, H(), busyWall); house.g.traverse(o => { if (o.material === MATS.t) o.layers.set(3); }); fx.beams(house); gridDirty = 1; setTime(); }
+  const wk = houseKey + [...nodes.values()].filter(n => !n.d.toy).map(n => n.id + n.look + [n.x, n.y, n.z, n.r]); if (wk !== worldKey && !drag) { worldKey = wk; unbatch(); batchAt = performance.now() + 350; phys.build(R, house.runs, nodes, H()); fx.contact([...nodes.values()].filter(n => !n.d.rug && !n.d.wall && !n.d.ceil && !n.d.toy && n.y < .01)); }
+  phys.sync(nodes); shadowT = 0; music();
 }
 const busyWall = u => { const o = []; for (const n of nodes.values()) { if (!(n.d.wall || n.d.fire) || /curtains|sheers|fairy/.test(n.d.id) || n.i.m !== u.id) continue; const ns = u.side === 'N' || u.side === 'S', off = ns ? Math.abs(n.z - u.line) : Math.abs(n.x - u.line); if (off > .5 || Math.sin(n.r) * u.n[0] + Math.cos(n.r) * u.n[1] < .7) continue; const t = (ns ? n.x : n.z) - u.o; o.push([t - n.d.w / 2, t + n.d.w / 2]); } return o; };
-function buildGrid() { gridDirty = 0; const s = []; for (const n of nodes.values()) if (!(n.d.small && n.y > .1) && !n.d.rug && !n.d.wall && !n.d.ceil && !(drag && drag.id === n.id)) s.push([n.x, n.z, n.r, n.d.w / 2, n.d.d / 2]); if (R.size) grid = new Grid(R, house.runs, s); }
+function buildGrid() { gridDirty = 0; const s = []; for (const n of nodes.values()) if (!(n.d.small && n.y > .1) && !n.d.toy && !n.d.rug && !n.d.wall && !n.d.ceil && !(drag && drag.id === n.id)) s.push([n.x, n.z, n.r, n.d.w / 2, n.d.d / 2]); if (R.size) grid = new Grid(R, house.runs, s); }
+
+// furniture that is not being moved is drawn as a few merged meshes per room; the originals stay for taps only (layer 2)
+let worldKey = '', batchAt = 0, batches = [];
+function unbatch() { for (const m of batches) { scene.remove(m); m.geometry.dispose(); } batches = []; for (const n of nodes.values()) if (n.packed) { n.packed = 0; n.g.traverse(o => { if (o.isMesh && o.layers.mask === 4) { if (o.material === MATS.t) o.layers.set(3); else { o.layers.set(0); if (o.material === MATS.e) o.layers.enable(1); } } }); } }
+function batch() {
+  batchAt = 0; unbatch(); const sets = new Map(), v = new T.Vector3(), N = new T.Matrix3();
+  for (const n of nodes.values()) { if (n.d.wall || n.d.ceil || n.d.toy) continue; n.g.updateMatrixWorld(true); n.packed = 1; for (const o of n.g.children) { const k = Object.keys(MATS).find(k => MATS[k] === o.material); if (!k) continue; const s = n.i.m + '|' + k; if (!sets.has(s)) sets.set(s, []); sets.get(s).push(o); o.layers.set(2); } }
+  for (const [s, l] of sets) {
+    const k = s.split('|')[1]; let nv = 0, ni = 0; for (const o of l) { nv += o.geometry.attributes.position.count; ni += o.geometry.index.count; } const P = new Float32Array(nv * 3), Q = new Float32Array(nv * 3), C = new Float32Array(nv * 3), I = new Uint32Array(ni); let a = 0, b = 0;
+    for (const o of l) { const q = o.geometry, p = q.attributes.position, nn = q.attributes.normal, e = o.matrixWorld.elements; N.getNormalMatrix(o.matrixWorld); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(P, (a + i) * 3); v.fromBufferAttribute(nn, i).applyMatrix3(N).toArray(Q, (a + i) * 3); } C.set(q.attributes.color.array, a * 3); const x = q.index.array; for (let i = 0; i < x.length; i++) I[b + i] = x[i] + a; a += p.count; b += x.length; }
+    const geom = new T.BufferGeometry(); geom.setAttribute('position', new T.BufferAttribute(P, 3)); geom.setAttribute('normal', new T.BufferAttribute(Q, 3)); geom.setAttribute('color', new T.BufferAttribute(C, 3)); geom.setIndex(new T.BufferAttribute(I, 1)); const m = new T.Mesh(geom, MATS[k]); m.castShadow = k !== 'e' && k !== 't'; m.receiveShadow = true; if (k === 't') m.layers.set(3); else if (k === 'e') m.layers.enable(1); scene.add(m); batches.push(m);
+  }
+}
+// ---------- physics
+const hoopL = () => { const o = []; for (const n of nodes.values()) if (n.d.hoop) { const h = n.d.hoop; o.push({ n, x: n.x + Math.sin(n.r) * h.z, y: n.y + h.y, z: n.z + Math.cos(n.r) * h.z, r: h.r }); } return o; };
+let hoopC = [], hoopT = 0, thudT = 0;
+const phys = new Physics({
+  room: (x, z) => roomAt(R, x, z), home: () => { const r = [...R.values()][0]; return [r.x + r.w / 2, r.z + r.d / 2]; }, hoops: () => hoopC, send: l => { if (live) live.emit('phy', l).catch(() => { }); },
+  hit: (t, v) => { const n = performance.now(), p = t.b.position; if (n - thudT < 60) return; thudT = n; if (v > 3) fx.burst('hit', p.x, p.y - t.hh * .7, p.z); if (ac && ac.state === 'running') tone(t.def.box ? 190 : 70 + 26 / t.hh, ac.currentTime, .13, Math.min(.16, v * .025), 'sine'); },
+  score: (t, h) => { fx.burst('confetti', h.x, h.y - .2, h.z); chime(); toast('Nice shot!', 1600); if (live) live.emit('score', { x: h.x, y: h.y, z: h.z }).catch(() => { }); },
+  rest: t => { const p = t.b.position, q = t.b.quaternion, i = store.items.get(t.id), m = roomAt(R, p.x, p.z), r = R.get(m); if (!i || !r) return; const o = { ...i, m, x: rnd(p.x - r.x, 1000), z: rnd(p.z - r.z, 1000), h: rnd(p.y, 1000), q: [q.x, q.y, q.z, q.w].map(v => rnd(v, 1000)) }; t.key = [o.x, o.z, o.r, o.m].join(','); put('items', t.id, o); }
+});
+const kick = t => { const a = mine(), p = t.b.position; if (!a) return; let dx = p.x - a.x, dz = p.z - a.z; const l = Math.hypot(dx, dz) || 1, s = t.def.lift ? 2 : t.def.m > 2 ? 4.5 : 3.6; a.ry = Math.atan2(dx, dz); phys.throwIt(t, dx / l * s, t.def.m > 2 ? .3 : 3.1, dz / l * s); fx.burst('puff', p.x, p.y, p.z); };
 
 // ---------- people
 const actors = new Map();
@@ -107,7 +136,7 @@ class Actor {
   constructor(id) { this.id = id; this.x = 0; this.z = 0; this.ry = 0; this.act = 'idle'; this.path = []; this.seat = null; this.lk = ''; this.g = new T.Group(); actorsG.add(this.g); this.tag = el('div', { className: 'tag' }); this.bub = el('p', { hidden: true }); this.nm = el('b'); this.tag.append(this.bub, this.nm); $('tags').append(this.tag); this.away = false; this.emT = 0; this.phase = Math.random() * 9; }
   setLook(l) { const k = JSON.stringify(l); if (k === this.lk) return; this.lk = k; if (this.J) this.g.remove(this.J.root); this.J = buildAvatar(cleanLook(l)); this.g.add(this.J.root); this.J.root.traverse(o => o.userData.actor = this.id); setTime(); }
   say(t, ms = 7000) { this.bub.textContent = t; this.bub.hidden = false; clearTimeout(this.bt); this.bt = setTimeout(() => this.bub.hidden = true, ms); }
-  remove() { actorsG.remove(this.g); this.tag.remove(); actors.delete(this.id); }
+  remove() { actorsG.remove(this.g); if (this.blob) scene.remove(this.blob); this.tag.remove(); actors.delete(this.id); }
 }
 const actor = id => actors.get(id) || (actors.set(id, new Actor(id)), actors.get(id));
 const mine = () => actors.get(me);
@@ -146,15 +175,14 @@ function emote(k) {
     if (a.seat && o.seat && a.seat[0] === o.seat[0]) { burst(o, 'heart'); burst(a, 'heart'); if (live) live.emit('love', { k, to: o.id }).catch(() => { }); return; }
     const dx = a.x - o.x, dz = a.z - o.z, l = Math.hypot(dx, dz) || 1, q = o.seat ? .75 : k === 'hug' ? .34 : .36; walkTo(o.x + dx / l * q, o.z + dz / l * q, () => { const L = Math.hypot(o.x - a.x, o.z - a.z); if (!o.seat && L > .01 && L < 1.3) { a.x = o.x - (o.x - a.x) / L * q; a.z = o.z - (o.z - a.z) / L * q; } a.ry = Math.atan2(o.x - a.x, o.z - a.z); act(a, k, 3500); burst(o, 'heart'); if (o.away) act(o, 'idle', 1); sendPresence(1); if (live) live.emit('love', { k, to: o.id }).catch(() => { }); }); return; }
   if (a.path.length) { a.path = []; a.then = null; }
-  act(a, k, k === 'dance' ? 1e9 : 3500); if (k === 'dance') burst(a, 'note'); if (k === 'cheer') burst(a, 'star'); sendPresence(1);
+  act(a, k, k === 'dance' ? 1e9 : 3500); if (k === 'dance') burst(a, 'note'); if (k === 'cheer') burst(a, 'star'); if (k !== 'dance' && k !== 'cheer' && live) live.emit('fx', { k }).catch(() => { }); if (/dance|cheer/.test(k) && live) live.emit('fx', { k }).catch(() => { }); sendPresence(1);
 }
 function act(a, k, ms) { a.act = k; clearTimeout(a.at); if (ms < 1e8) a.at = setTimeout(() => { if (a.act === k) { a.act = 'idle'; } }, ms); }
 const onLove = m => { if (m.sameTab || !m.data || !['hug', 'kiss'].includes(m.data.k)) return; const o = actors.get(m.by) || [...actors.values()].find(b => b.id !== me && !b.away), a = mine(); if (o) burst(o, 'heart'); if (m.data.to !== me || !o || !a) return; if (!a.seat) { a.path = []; a.ry = Math.atan2(o.tx - a.x, o.tz - a.z); act(a, m.data.k, 3500); } burst(a, 'heart'); toast(o.name + (m.data.k === 'hug' ? ' hugged you' : ' kissed you')); chime(); };
 
+const onFx = m => { if (m.sameTab || !m.data) return; const o = actors.get(m.by); if (o && o !== mine()) burst(o, m.data.k === 'cheer' ? 'star' : m.data.k === 'dance' ? 'note' : ''); };
 // particles
-const sprM = {}; const sprite = k => { if (!sprM[k]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32); if (k === 'heart') { g.fillStyle = '#ff4f7d'; g.beginPath(); g.moveTo(0, 24); g.bezierCurveTo(-36, -2, -20, -30, 0, -12); g.bezierCurveTo(20, -30, 36, -2, 0, 24); g.fill(); } else if (k === 'note') { g.fillStyle = g.strokeStyle = '#ffcf5c'; g.lineWidth = 6; g.beginPath(); g.ellipse(-10, 16, 11, 8, -.3, 0, 7); g.fill(); g.beginPath(); g.moveTo(-1, 14); g.lineTo(-1, -22); g.quadraticCurveTo(16, -16, 16, -2); g.stroke(); } else if (k === 'star') { g.fillStyle = '#ffd65a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = i * .628 - 1.57, r = i % 2 ? 11 : 26; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); } else { g.fillStyle = '#fff'; g.strokeStyle = '#4a1a3c'; g.lineWidth = 8; g.font = '700 44px Figtree,sans-serif'; g.textAlign = 'center'; g.strokeText('z', 0, 14); g.fillText('z', 0, 14); } const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; sprM[k] = new T.SpriteMaterial({ map: t, depthTest: false, toneMapped: false }); } return sprM[k]; };
-const parts = []; const spark = (x, y, z, k, s = .16) => { const p = new T.Sprite(sprite(k)); p.position.set(x, y, z); p.scale.setScalar(s); p.userData = { t: 0, vx: (Math.random() - .5) * .35, vz: (Math.random() - .5) * .35, s, l: k === 'z' ? 2.6 : 1.7 }; scene.add(p); parts.push(p); };
-const burst = (a, k) => { for (let i = 0; i < 9; i++) setTimeout(() => spark(a.g.position.x + (Math.random() - .5) * .5, (a.hy || 1.6) + Math.random() * .25, a.g.position.z + (Math.random() - .5) * .5, k), i * 130); };
+const spark = (x, y, z, k) => fx.burst(k, x, y, z), burst = (a, k) => fx.burst(k, a.g.position.x, a.hy || 1.6, a.g.position.z);
 
 // ---------- sound
 let ac, mus; const audio = () => { if (!ac) { try { ac = new (window.AudioContext || webkitAudioContext)(); } catch { } } if (ac && ac.state !== 'running') ac.resume().catch(() => { }); return ac; };
@@ -170,12 +198,14 @@ function music() {
 // ---------- camera and input
 const cam = { yaw: .55, pitch: .72, dist: 11, tx: 0, ty: .6, tz: 0, off: 0, offx: 0 }, pan = new T.Vector3(); let mode = '', tab = '', W = 1, HH = 1, camSnap = 1;
 let keep = null;
-const cv = $('c'), ray = new T.Raycaster(), v2 = new T.Vector2(), tapP = new T.Vector3(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), ptr = new Map(); let moved = 0, downT = 0, pinch = 0, mid = null, grab = null;
+const cv = $('c'), ray = new T.Raycaster(), v2 = new T.Vector2(), tapP = new T.Vector3(), floor = new T.Plane(new T.Vector3(0, 1, 0), 0), ptr = new Map(); let moved = 0, downT = 0, pinch = 0, mid = null, grab = null, toss = null, fl = [];
+ray.layers.enable(1); ray.layers.enable(2); ray.layers.enable(3);
 const aim = e => { const b = cv.getBoundingClientRect(); v2.set((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2); ray.setFromCamera(v2, camera); };
 const groundAt = (e, y = 0) => { aim(e); floor.constant = -y; const p = new T.Vector3(); return ray.ray.intersectPlane(floor, p) ? p : null; };
 const hitItem = e => { aim(e); const h = ray.intersectObjects(itemsG.children.filter(g => g.visible), true).filter(x => !nodes.get(x.object.userData.item)?.d.rug || mode === 'edit')[0]; return h ? { id: h.object.userData.item, p: h.point, d: h.distance } : null; };
 cv.addEventListener('pointerdown', e => {
-  try { cv.setPointerCapture(e.pointerId); } catch { } audio(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = ptr.size > 1 ? 99 : 0; downT = performance.now(); pinch = 0; mid = null;
+  try { cv.setPointerCapture(e.pointerId); } catch { } audio(); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = ptr.size > 1 ? 99 : 0; downT = performance.now(); pinch = 0; mid = null; rig.spinX = rig.spinY = 0; fl = [];
+  if (ptr.size === 1 && !mode) { const h = hitItem(e), t = h && phys.toys.get(h.id); toss = t ? { t, p: t.b.position.clone() } : null; } else { toss = null; phys.grab = null; }
   if (ptr.size === 1 && mode === 'edit' && sel) { const h = hitItem(e); if (h && h.id === sel) { const n = nodes.get(sel), y = n.d.wall || n.d.ceil ? h.p.y : n.y, g = groundAt(e, y); if (g) grab = { dx: n.x - g.x, dz: n.z - g.z, y }; } } else grab = null;
   if (ptr.size > 1) { grab = null; if (drag) { drag = null; dirty.items = 1; } }
 });
@@ -183,15 +213,18 @@ cv.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
   if (ptr.size === 1) {
     if (moved < 8) return;
+    if (toss) { aim(e); const nx = Math.sin(cam.yaw), nz = Math.cos(cam.yaw), pl = new T.Plane().setFromNormalAndCoplanarPoint(new T.Vector3(nx, 0, nz), new T.Vector3(toss.p.x, toss.p.y, toss.p.z)), q = new T.Vector3(); if (ray.ray.intersectPlane(pl, q)) { const c = [...R.values()].some(r => inRoom(r, q.x, q.z)); if (c) phys.grab = { t: toss.t, x: q.x, y: clamp(q.y, toss.t.hh + .02, 3.4), z: q.z }; } return; }
     if (grab) { const g = groundAt(e, grab.y); if (g) dragTo(g.x + grab.dx, g.z + grab.dz); return; }
     if (e.buttons === 2 || e.shiftKey) return slide(dx, dy);
-    cam.yaw -= dx * .0075; cam.pitch = clamp(cam.pitch + dy * .006, mode === 'me' ? .02 : .22, 1.45);
+    fl.push([performance.now(), dx, dy]); if (fl.length > 6) fl.shift(); cam.yaw -= dx * .0075; cam.pitch = clamp(cam.pitch + dy * .006, mode === 'me' ? .02 : .22, 1.45);
   } else { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2]; if (pinch) { zoom(pinch / d); slide(m[0] - mid[0], m[1] - mid[1]); } pinch = d; mid = m; }
 });
 const zoom = f => { cam.dist = clamp(cam.dist * f, mode === 'me' ? 1.2 : 2.6, 42); };
 const slide = (dx, dy) => { if (mode === 'me') return; const s = cam.dist * .0011 * 900 / HH; pan.x -= (dx * Math.cos(cam.yaw) + dy * Math.sin(cam.yaw)) * s; pan.z -= (-dx * Math.sin(cam.yaw) + dy * Math.cos(cam.yaw)) * s; };
 const up = e => { audio();
   if (!ptr.delete(e.pointerId)) return; const t = e.type === 'pointerup' && moved < 8 && performance.now() - downT < 500 && !ptr.size; pinch = 0;
+  if (toss && phys.grab) { const v = toss.t.b.velocity, up = Math.max(0, v.y), s = Math.min(1, 9 / (v.length() || 1)); phys.grab = null; v.set((v.x - Math.sin(cam.yaw) * up * .75) * s, v.y * s, (v.z - Math.cos(cam.yaw) * up * .75) * s); phys.own(toss.t); toss = null; return; } toss = null; phys.grab = null;
+  if (!ptr.size && !grab && fl.length > 2 && performance.now() - fl[fl.length - 1][0] < 60) { const T0 = Math.max(16, fl[fl.length - 1][0] - fl[0][0]) / 1000; rig.flick(-fl.reduce((s, f) => s + f[1], 0) * .0075 / T0, fl.reduce((s, f) => s + f[2], 0) * .006 / T0); } fl = [];
   if (drag) { const d = drag; drag = null; commitMove(d); } grab = null; if (t) tap(e);
 };
 cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -204,6 +237,7 @@ function tap(e) {
   if (mode) return setMode('');
   const wh = ray.intersectObjects(actorsG.children, true)[0]; if (wh && wh.object.userData.actor !== me && (!h || wh.distance < h.d)) return setMode('acts');
   const n = h && nodes.get(h.id);
+  if (n && n.d.toy) { const t = phys.toys.get(h.id), a = mine(); if (!t || !a) return; const p = t.b.position; if (Math.hypot(a.x - p.x, a.z - p.z) < 1.2) return kick(t); const dx = a.x - p.x, dz = a.z - p.z, l = Math.hypot(dx, dz) || 1; return walkTo(p.x + dx / l * .55, p.z + dz / l * .55, () => { if (Math.hypot(a.x - p.x, a.z - p.z) < 1.6) kick(t); }); }
   if (n && (n.d.seat || n.d.use) && !n.d.rug) {
     tapP.copy(h.p); if (n.d.seat) return sitOn(h.id);
     const go = () => { const a = mine(); a.ry = Math.atan2(n.x - a.x, n.z - a.z); if (n.d.use === 'pet') { burst({ g: n.g, hy: n.y + n.d.h + .1 }, 'heart'); } else if (n.d.use === 'piano') { act(a, 'music', 4500); burst(a, 'note'); if (audio()) CH.slice(0, 4).flat().forEach((q, i) => tone(HZ(q + 12), ac.currentTime + i * .24, 1.4, .09)); sendPresence(1); } else { if (/^(tv|oldtv|projector|pc|laptop)$/.test(n.d.id)) dispatchEvent(new Event('loft-tv')); const i = store.items.get(n.id); if (i && !(isOn(i) && /^(tv|oldtv|projector|pc|laptop)$/.test(n.d.id))) put('items', n.id, { ...i, on: !isOn(i) }); } };
@@ -223,8 +257,8 @@ function snapTo(d, x, z, r, m0) {
   return { x: clamp(Math.round(x * e) / e, q.x + hw, q.x + q.w - hw), z: clamp(Math.round(z * e) / e, q.z + hd, q.z + q.d - hd), r, m };
 }
 function dragTo(x, z) { const n = nodes.get(sel); if (!n) return; const s = snapTo(n.d, x, z, n.r, n.i.m); if (!s) return; drag = { id: sel, p: [s.x + (n.d.wall ? Math.sin(s.r) * .075 : 0), s.z + (n.d.wall ? Math.cos(s.r) * .075 : 0)], r: s.r, s }; dirty.items = 1; }
-function commitMove(d) { const i = store.items.get(d.id), q = R.get(d.s.m); if (!i || !q) return; remember(['items', d.id]); put('items', d.id, { ...i, m: d.s.m, x: rnd(d.s.x - q.x, 1000), z: rnd(d.s.z - q.z, 1000), r: rnd(d.s.r, 1000) }); }
-function turn(s) { const i = store.items.get(sel), d = i && DEF[i.t]; if (!d) return; remember(['items', sel]); const q = R.get(i.m); if (d.wall) { const o = snapTo(d, q.x + q.w / 2 + Math.sin(i.r + s * Math.PI / 2) * -q.w / 2.05, q.z + q.d / 2 + Math.cos(i.r + s * Math.PI / 2) * -q.d / 2.05, 0, i.m); cam.yaw = o.r + .5; return put('items', sel, { ...i, x: o.x - q.x, z: o.z - q.z, r: rnd(o.r, 1000), m: o.m }); } const r = (Math.round(i.r / (Math.PI / 4)) + s) * Math.PI / 4, o = snapTo(d, q.x + i.x, q.z + i.z, r, i.m); put('items', sel, { ...i, x: o.x - q.x, z: o.z - q.z, r: rnd(r, 1000) }); }
+function commitMove(d) { const i = store.items.get(d.id), q = R.get(d.s.m); if (!i || !q) return; remember(['items', d.id]); put('items', d.id, { ...i, h: undefined, q: undefined, m: d.s.m, x: rnd(d.s.x - q.x, 1000), z: rnd(d.s.z - q.z, 1000), r: rnd(d.s.r, 1000) }); }
+function turn(s) { const i = store.items.get(sel), d = i && DEF[i.t]; if (!d) return; remember(['items', sel]); const q = R.get(i.m); if (d.wall) { const o = snapTo(d, q.x + q.w / 2 + Math.sin(i.r + s * Math.PI / 2) * -q.w / 2.05, q.z + q.d / 2 + Math.cos(i.r + s * Math.PI / 2) * -q.d / 2.05, 0, i.m); cam.yaw = o.r + .5; return put('items', sel, { ...i, x: o.x - q.x, z: o.z - q.z, r: rnd(o.r, 1000), m: o.m }); } const r = (Math.round(i.r / (Math.PI / 4)) + s) * Math.PI / 4, o = snapTo(d, q.x + i.x, q.z + i.z, r, i.m); put('items', sel, { ...i, h: undefined, q: undefined, x: o.x - q.x, z: o.z - q.z, r: rnd(r, 1000) }); }
 const lift = v => { const i = store.items.get(sel), d = DEF[i.t]; remember(['items', sel]); put('items', sel, { ...i, y: rnd(clamp((isFinite(i.y) ? i.y : d.wy) + v, 0, H() - Math.min(d.h, 2.5))) }); };
 const TOOLS = { left: ['Turn', () => turn(1)], right: ['Turn', () => turn(-1)], col: ['Colour', () => { $('cols').hidden = !$('cols').hidden; drawCols(); }], up: ['Higher', () => lift(.15)], down: ['Lower', () => lift(-.15)], copy: ['Copy', () => { const i = store.items.get(sel); add(i.t, { c: i.c, c2: i.c2, x: i.x + .4, z: i.z + .4, m: i.m, r: i.r }); }], bin: ['Remove', () => { remember(['items', sel]); put('items', sel, null); sel = null; setMode('furnish'); toast('Removed. Undo brings it back.'); }], undo: ['Undo', doUndo] };
 const PALB = [...CLOTH, OAK, WAL, MAH, PINE, GOLD, BRASS, '#c7ccd1', '#33507a', '#8fb5b0', '#4f7566'];
@@ -244,14 +278,19 @@ $('dock').append(...DOCK.map(([m, n, i]) => { const b = el('button', { id: 'd-' 
 const badge = el('em', { hidden: true }); $('d-chat').append(badge);
 $('acts').append(...[['hug', 'Hug'], ['kiss', 'Kiss'], ['wave', 'Wave'], ['dance', 'Dance'], ['laugh', 'Laugh'], ['cheer', 'Cheer']].map(([k, n]) => el('button', { textContent: n, onclick: () => emote(k) })));
 $('stand').onclick = () => { stand(); sendPresence(1); savePos(); }; $('shC').onclick = () => setMode(''); $('edOK').onclick = () => { sel = null; setMode('furnish'); };
-$('timeBtn').onclick = () => { const o = ['auto', 'day', 'sunset', 'night'], n = o[(o.indexOf(home().time || 'auto') + 1) % 4]; put('home', 'main', { ...home(), time: n }); setTime(); toast({ auto: 'Light follows your real clock', day: 'Daytime', sunset: 'Sunset', night: 'Night' }[n], 1500); };
+$('timeBtn').onclick = () => { audio(); setMode(mode === 'mood' ? '' : 'mood'); };
 function setMode(m) {
   if (mode === 'me' && m !== 'me' && keep) { Object.assign(cam, keep); keep = null; } if (m === 'me' && mode !== 'me') { keep = { yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist }; cam.yaw = (mine()?.ry || 0) + .35; cam.pitch = .08; cam.dist = 6; stand(); }
   mode = m; if (m !== 'edit') sel = null; $('who').style.visibility = $('timeBtn').style.visibility = m === 'me' ? 'hidden' : '';
   for (const [d] of DOCK) $('d-' + d).classList.toggle('on', d === m || d === 'furnish' && m === 'edit');
-  const sheet = ['me', 'furnish', 'rooms', 'chat'].includes(m); $('sheet').hidden = !sheet; $('edit').hidden = m !== 'edit'; $('acts').hidden = m !== 'acts'; $('say').hidden = m !== 'chat'; $('stand').hidden = !!m || !mine()?.seat; $('shX').replaceChildren(); $('tabs').hidden = m !== 'me' && m !== 'furnish';
-  if (m === 'me') drawMe(); if (m === 'furnish') drawFurnish(); if (m === 'rooms') drawRooms(); if (m === 'chat') { $('shT').textContent = 'Chat'; drawChat(); }
+  const sheet = ['me', 'furnish', 'rooms', 'chat', 'mood'].includes(m); $('sheet').hidden = !sheet; $('edit').hidden = m !== 'edit'; $('acts').hidden = m !== 'acts'; $('say').hidden = m !== 'chat'; $('stand').hidden = !!m || !mine()?.seat; $('shX').replaceChildren(); $('tabs').hidden = m !== 'me' && m !== 'furnish';
+  if (m === 'me') drawMe(); if (m === 'furnish') drawFurnish(); if (m === 'rooms') drawRooms(); if (m === 'mood') drawMood(); if (m === 'chat') { $('shT').textContent = 'Chat'; drawChat(); }
   if (m === 'edit') { const i = store.items.get(sel), d = i && DEF[i.t]; if (!d) return setMode('furnish'); $('edN').textContent = d.name; $('cols').hidden = true; $('tools').replaceChildren(...Object.entries(TOOLS).filter(([k]) => (k !== 'up' && k !== 'down') || d.wall).filter(([k]) => !(d.wall && k === 'right')).map(([k, [n, f]]) => { const b = el('button', { innerHTML: icon(IC[k]) }); b.append(d.wall && k === 'left' ? 'Next wall' : n); b.onclick = f; return b; })); if (!LS.get('dragTip')) { LS.set('dragTip', 1); toast('Drag it to move it. Two fingers move the view.', 4200); } }
+}
+function drawMood() {
+  $('shT').textContent = 'Mood'; const lab = t => el('div', { className: 'lab', textContent: t }), chips = (o, cur, fn) => { const w = el('div', { className: 'chips' }); for (const k in o) { const x = el('button', { textContent: o[k], className: cur === k ? 'on' : '' }); x.onclick = () => { fn(k); drawMood(); }; w.append(x); } return w; }, f = el('p', { className: 'note', id: 'fps' });
+  $('body').replaceChildren(lab('Light'), chips({ auto: 'Real time', day: 'Day', sunset: 'Sunset', night: 'Night' }, home().time || 'auto', time => { put('home', 'main', { ...home(), time }); setTime(); }), lab('Weather'), chips(WEATHER, WEATHER[home().weather] ? home().weather : 'none', weather => { put('home', 'main', { ...home(), weather }); setTime(); }), lab('Graphics on this device'), chips({ auto: 'Automatic', best: 'Best looking', saver: 'Battery saver' }, gfx, k => { gfx = k; LS.set('gfx', k); tuned = prevAvg = 0; hold = 900; setLevel(k === 'best' ? 0 : k === 'saver' ? 3 : 1); }), f);
+  const show = () => { if (!f.isConnected) return clearInterval(iv); f.textContent = `Running at about ${Math.round(1000 / msAvg)} frames a second. Light and weather change for everyone in the loft.`; }, iv = setInterval(show, 700); show();
 }
 const tabs = (list, cur, fn) => { $('tabs').replaceChildren(...list.map(t => { const b = el('button', { textContent: t, className: t === cur ? 'on' : '' }); b.onclick = () => { $('tabs').querySelector('.on')?.classList.remove('on'); b.classList.add('on'); b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); fn(t); }; return b; })); };
 let meTab = 'Body', cat = 'Antiques', lookT;
@@ -368,38 +407,59 @@ function stepActors(dt, t) {
     const lx = s && s.lie ? -Math.sin(b.ry) * 1.35 : 0, lz = s && s.lie ? -Math.cos(b.ry) * 1.35 : 0; av.set(b.x + lx, b.hy + .1, b.z + lz); b.head = av.clone(); av.project(camera); const vis = av.z < 1 && mode !== 'me'; b.tag.style.display = vis ? '' : 'none'; if (vis) b.tag.style.transform = `translate(${clamp((av.x + 1) / 2 * W, b.bub.hidden ? -80 : 112, b.bub.hidden ? W + 80 : W - 112).toFixed(1)}px,${((1 - av.y) / 2 * HH).toFixed(1)}px) translateY(-100%)`;
     g.visible = mode !== 'me' || b === a;
   }
-  zT += dt; if (zT > 1.5) { zT = 0; for (const b of actors.values()) if (b.away && b.head && mode !== 'me') spark(b.head.x, b.head.y - .1, b.head.z, 'z', .15); const m = [...nodes.values()].filter(n => n.d.use === 'music' && n.on); for (const n of m) if (mode !== 'me') spark(n.x, n.y + n.d.h, n.z, 'note', .12); }
-  for (let i = parts.length; i--;) { const p = parts[i], u = p.userData; u.t += dt; p.position.y += dt * .42; p.position.x += u.vx * dt; p.position.z += u.vz * dt; const q = u.t / u.l; p.scale.setScalar(u.s * (q < .2 ? q * 5 : q > .7 ? (1 - q) / .3 : 1) + .001); if (q >= 1) { scene.remove(p); parts.splice(i, 1); } }
+  if (mode === 'me') return; zT += dt; if (zT > 1.5) { zT = 0; for (const b of actors.values()) if (b.away && b.head) spark(b.head.x, b.head.y - .1, b.head.z, 'z'); }
+  for (const b of actors.values()) { if (b.moving && !b.seat) { b.st = (b.st || 0) + dt; if (b.st > .33) { b.st = 0; fx.burst('puff', b.x, .06, b.z); } } if (b.act === 'dance') for (let i = fx.due('d' + b.id, 3, dt); i--;) fx.emit({ k: Math.random() < .5 ? 'note' : 'spark', n: 1, c: [1, .9, .6], x: b.x + (Math.random() - .5), y: .5 + Math.random() * 1.2, z: b.z + (Math.random() - .5), vy: .4, life: 1.3, s0: .06, s1: .14, sway: .1 }); }
+  for (const n of nodes.values()) fx.item(n, dt, cam.tx, cam.tz);
 }
 function stepCam(dt) {
-  const a = mine(), k = camSnap ? 1 : 1 - Math.exp(-dt * 7); let x = 0, z = 0, y = .7;
+  const a = mine(); let x = 0, z = 0, y = .7;
   if (a) { x = a.x; z = a.z; } else if (R.size) { const r = [...R.values()][0]; x = r.x + r.w / 2; z = r.z + r.d / 2; }
   if (mode === 'me' && a) y = { Face: 1.4, Hair: 1.38, Jewellery: 1.22 }[meTab] * a.J.s || { Top: 1.1, Extras: 1.05, Shoes: .5, Bottoms: .65 }[meTab] || .86; else if (mode === 'rooms' && R.get(rs)) { const r = R.get(rs); x = r.x + r.w / 2; z = r.z + r.d / 2; } else { x += pan.x; z += pan.z; if (mode === 'edit' && nodes.get(sel) && !drag && !ptr.size) { const n = nodes.get(sel); pan.x += n.x - x; pan.z += n.z - z; } }
-  cam.tx += (x - cam.tx) * k; cam.tz += (z - cam.tz) * k; cam.ty += (y - cam.ty) * k; cam.d = cam.d ? cam.d + (cam.dist - cam.d) * k : cam.dist; cam.y0 = cam.y0 === undefined || camSnap ? cam.yaw : cam.y0 + (cam.yaw - cam.y0) * Math.min(1, dt * 16); cam.p0 = cam.p0 === undefined || camSnap ? cam.pitch : cam.p0 + (cam.pitch - cam.p0) * Math.min(1, dt * 16); camSnap = 0;
-  const c = Math.cos(cam.p0) * cam.d; camera.position.set(cam.tx + Math.sin(cam.y0) * c, cam.ty + Math.sin(cam.p0) * cam.d, cam.tz + Math.cos(cam.y0) * c); camera.lookAt(cam.tx, cam.ty, cam.tz);
+  if (a && a.moving && mode !== 'me' && mode !== 'edit') { x += Math.sin(a.ry) * .55; z += Math.cos(a.ry) * .55; }
+  if (camSnap) rig.snap(); camSnap = 0; if (!ptr.size) rig.coast(cam, dt, mode === 'me' ? .02 : .22, 1.45); rig.update(cam, { x, y, z }, dt);
   const wide = innerWidth >= 820, s = !$('sheet').hidden ? $('sheet') : !$('edit').hidden ? $('edit') : null; const oy = s && !wide ? s.offsetHeight / 2 : 30, ox = s && wide ? 210 : 0; cam.off += (oy - cam.off) * Math.min(1, dt * 9); cam.offx += (ox - cam.offx) * Math.min(1, dt * 9); camera.setViewOffset(W, HH, cam.offx, cam.off, W, HH); camera.updateMatrixWorld();
 }
 function stepWorld(dt, t) {
-  const tgt = { x: cam.tx, z: cam.tz }; house.g.visible = itemsG.visible = mode !== 'me'; house.cut(camera.position, tgt, dt, false);
+  const tgt = { x: cam.tx, z: cam.tz }; const solo = mode === 'me'; house.g.visible = itemsG.visible = !solo; for (const m of batches) m.visible = !solo; if (fx.sky) fx.sky.o.visible = !solo; if (fx.ao) fx.ao.visible = !solo; fx.p.o.visible = fx.soft.o.visible = !solo; house.cut(camera.position, tgt, dt, false);
   const dx = camera.position.x - cam.tx, dz = camera.position.z - cam.tz;
   for (const n of nodes.values()) if (n.d.wall) { const nn = [Math.sin(n.r), Math.cos(n.r)], f = Math.abs(nn[0]) > .5; n.g.visible = House.up([Math.round(nn[0]), Math.round(nn[1])], f ? cam.tx - n.x : cam.tz - n.z, dx, dz); }
-  sun.target.position.set(cam.tx, 0, cam.tz); sun.position.set(cam.tx + 9, 17, cam.tz + 10); const sp = clamp(cam.d * .75, 5, 18); if (Math.abs(sun.shadow.camera.right - sp) > .5) { Object.assign(sun.shadow.camera, { left: -sp, right: sp, top: sp, bottom: -sp }); sun.shadow.camera.updateProjectionMatrix(); }
+  for (const w of house.walls) if (w.beam) w.beam.visible = w.s > .55;
+  hoopT -= dt; if (hoopT < 0) { hoopT = .5; hoopC = hoopL(); }
+  phys.step(dt, solo ? null : mine());
+  for (const n of nodes.values()) if (n.d.ceil) { const s = n.sw || (n.sw = { x: 0, z: 0, u: Math.sin(n.x * 9) * .1, w: 0 }); for (const y of phys.toys.values()) { const p = y.b.position, v = y.b.velocity; if (y.b.sleepState !== 2 && Math.hypot(p.x - n.x, p.z - n.z) < .55 && p.y > n.y - n.d.h - .3) { s.u += v.z * dt * 3; s.w -= v.x * dt * 3; } } for (const b of actors.values()) if (b.act === 'dance' && Math.hypot(b.x - n.x, b.z - n.z) < 2) s.u += Math.sin(t * 6.2) * dt * .5; s.u += (-s.x * 14 - s.u * .5 + Math.sin(t * .7 + n.x) * .02) * dt; s.w += (-s.z * 14 - s.w * .5) * dt; s.x += s.u * dt; s.z += s.w * dt; n.g.rotation.set(s.x, n.r, s.z); }
+  for (const b of actors.values()) { if (!b.blob) { b.blob = new T.Mesh(new T.PlaneGeometry(.75, .62).rotateX(-Math.PI / 2), fx.aoM); b.blob.layers.set(3); b.blob.renderOrder = 1; scene.add(b.blob); } b.blob.visible = !b.seat && b.g.visible; b.blob.position.set(b.x, .026, b.z); }
+  if (batchAt && performance.now() > batchAt && !drag && mode !== 'edit') batch();
+  const gx = Math.round(cam.tx * 2) / 2, gz = Math.round(cam.tz * 2) / 2; if (gx !== sun.target.position.x || gz !== sun.target.position.z) shadowT = 0;
+  sun.target.position.set(gx, 0, gz); sun.position.set(gx + 9, 17, gz + 10); const sp = clamp(cam.d * .75, 5, 18); if (Math.abs(sun.shadow.camera.right - sp) > .5) { Object.assign(sun.shadow.camera, { left: -sp, right: sp, top: sp, bottom: -sp }); sun.shadow.camera.updateProjectionMatrix(); shadowT = 0; }
   lampT -= dt; if (lampT < 0) { lampT = .3; const l = [...nodes.values()].filter(n => n.d.light && n.on && mode !== 'me').map(n => [Math.hypot(n.x - cam.tx, n.z - cam.tz), n]).sort((a, b) => a[0] - b[0]).slice(0, 5); lamps.forEach((p, i) => { const n = l[i] && l[i][1]; p.userData.n = n; if (n) { const q = n.d.light, C = Math.cos(n.r), S = Math.sin(n.r); p.position.set(n.x + q[0] * C + q[2] * S, n.y + q[1], n.z - q[0] * S + q[2] * C); p.color.set(q[3]).convertSRGBToLinear(); } }); }
   const L = TIMES[timeNow]?.lamp || 1; for (const p of lamps) { const n = p.userData.n; p.intensity = n && n.on ? n.d.light[4] * L * (n.d.fire ? .85 + Math.sin(t * 9) * .08 + Math.sin(t * 23) * .07 : 1) : 0; }
   ringT = Math.max(0, ringT - dt * 1.4); ring.visible = ringT > 0; ring.material.opacity = ringT; ring.scale.setScalar(1.5 - ringT * .5);
   const n = mode === 'edit' && nodes.get(sel); box.visible = !!n; if (n) { const d = n.d, h = Math.max(.05, d.h); box.position.set(n.x + (d.wall ? Math.sin(n.r) * d.d / 2 : 0), n.y + (d.ceil ? -h / 2 : h / 2), n.z + (d.wall ? Math.cos(n.r) * d.d / 2 : 0)); box.rotation.y = n.r; box.scale.set(d.w + .04, h + .03, d.d + .04); }
 }
-function size() { W = innerWidth; HH = innerHeight; const r = document.body.getBoundingClientRect(); W = r.width; HH = r.height; renderer.setSize(W, HH, false); camera.aspect = W / HH; camera.fov = W < HH ? 40 : 32; camera.updateProjectionMatrix(); }
-let slowN = 0, ratio = Math.min(devicePixelRatio || 1, 2);
-function frame(now) {
-  requestAnimationFrame(frame); if (document.hidden) return; const calm = !ptr.size && !parts.length && ![...actors.values()].some(a => a.moving || a.act !== 'idle') && ++skip % 2; if (calm) return;
-  if (now - last > 34 && now - last < 200) slowN++; else if (slowN) slowN -= .5; if (slowN > 50 && ratio > 1) { slowN = 0; ratio = Math.max(1, ratio - .4); renderer.setPixelRatio(ratio); size(); }
-  const dt = Math.min(.05, (now - last) / 1000); last = now; tick(dt, now / 1000);
+function size() { W = innerWidth; HH = innerHeight; const r = document.body.getBoundingClientRect(); W = r.width; HH = r.height; renderer.setSize(W, HH, false); camera.aspect = W / HH; camera.fov = W < HH ? 40 : 32; camera.updateProjectionMatrix(); fx.bloom.size(W * renderer.getPixelRatio(), HH * renderer.getPixelRatio()); }
+// ---------- quality: draws at the screen's own refresh rate and trims detail only if a device cannot keep up
+const LEVELS = [{ dpr: 2, sh: 2048, bloom: 1, fx: 1 }, { dpr: 1.6, sh: 2048, bloom: 1, fx: .8 }, { dpr: 1.3, sh: 1024, bloom: 1, fx: .55 }, { dpr: 1, sh: 1024, bloom: 0, fx: .35 }];
+var gfx, level; function QL() { if (gfx === undefined) { gfx = LS.get('gfx', 'auto'); level = gfx === 'best' ? 0 : gfx === 'saver' ? 3 : clamp(LS.get('level', matchMedia('(pointer:coarse)').matches ? 1 : 0) | 0, 0, 3); } return LEVELS[level]; }
+var shadowT = 0, msAvg = 16.7; let nF = 0, sum = 0, prevAvg = 0, tuned = 0, hold = 0;
+function setLevel(l) { level = l; const q = LEVELS[l]; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.dpr)); if (sun.shadow.mapSize.x !== q.sh) { sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } shadowT = 0; size(); setSky(); }
+function pace(ms) {
+  if (ms > 200) return; if (hold > 0) { hold -= ms; return; } sum += ms; if (++nF < 75) return; msAvg = sum / nF; nF = sum = 0; if (gfx !== 'auto' || tuned) return;
+  if (prevAvg && msAvg > prevAvg * .9) { tuned = 1; setLevel(Math.max(0, level - 1)); LS.set('level', level); return; } // cutting detail did not help: the screen itself is the limit
+  prevAvg = 0; if (msAvg > 19.5 && level < 3) { prevAvg = msAvg; setLevel(level + 1); LS.set('level', level); hold = 900; }
 }
-function tick(dt, t, dry) { syncAll(); stepCam(dt); stepActors(dt, t); stepWorld(dt, t); thumbStep(); if (!dry) renderer.render(scene, camera); }
-cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { scene.environment = envFor(renderer); houseKey = ''; dirty.items = 1; });
+function frame(now) {
+  requestAnimationFrame(frame); if (document.hidden) return; const ms = now - last; if (gfx === 'saver' && ms < 31) return;
+  pace(ms); last = now; tick(Math.min(.05, ms / 1000), now / 1000);
+}
+function draw() {
+  fx.upload();
+  const busy = phys.busy || drag || [...actors.values()].some(a => a.moving || a.act !== 'idle') || mode === 'me'; if (busy || --shadowT < 0) { renderer.shadowMap.needsUpdate = true; shadowT = 5; }
+  renderer.render(scene, camera); if (QL().bloom && mode !== 'me') fx.bloom.render(scene, camera, fx.glow);
+}
+function tick(dt, t, dry) { syncAll(); stepCam(dt); stepActors(dt, t); stepWorld(dt, t); fx.step(dt, HH * renderer.getPixelRatio()); thumbStep(); if (!dry) draw(); }
+cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { scene.environment = envFor(renderer); houseKey = worldKey = ''; shadowT = 0; dirty.items = 1; });
 addEventListener('click', audio);
-new ResizeObserver(size).observe(document.body); size();
+new ResizeObserver(size).observe(document.body); QL(); setLevel(level);
 document.addEventListener('visibilitychange', () => { music(); if (document.hidden) savePos(0); else last = performance.now(); }); addEventListener('pagehide', () => savePos(0));
 setInterval(() => { setTime(); status(); }, 6e4);
 
@@ -426,9 +486,9 @@ async function boot() {
   if (done) return; clearTimeout(slow); if (ok.includes(false)) { $('hiP').textContent = 'Could not reach your loft. Close it and open the link again.'; return; }
   if (canWrite === false) { canWriteWarned = 1; $('hiP').textContent = 'You can only look at this loft for now. Ask whoever shared it to change your access to Editor, then open it again.'; buttons(['Look around', 'big', () => { offline = true; store.people.delete(me); R = rooms(); enter(); }]); return; }
   R = rooms(); enter();
-  use('room').then(r => { if (!r) return; live = r; r.onPeers(onPeers, () => { live = null; }); r.on('love', onLove, () => { }); lastP = ''; sendPresence(1); });
+  use('room').then(r => { if (!r) return; live = r; r.onPeers(onPeers, () => { live = null; }); r.on('love', onLove, () => { }); r.on('fx', onFx, () => { }); r.on('phy', m => { if (!m.sameTab) phys.remote(m.data); }, () => { }); r.on('score', m => { const d = m.data || {}; if (!m.sameTab && [d.x, d.y, d.z].every(Number.isFinite)) { fx.burst('confetti', d.x, d.y - .2, d.z); toast((actors.get(m.by)?.name || 'Someone') + ' scored!', 1800); chime(); } }, () => { }); lastP = ''; sendPresence(1); });
 }
-self.__loft = { tick, info: () => renderer.info.render, cam, store, setMode, setLook, add, me: () => mine(), emote, select, nodes, walkTo, size, sitOn, tapP, put, actors, peers: o => onPeers(o), setTime, rooms: () => R, shuffleLook, setTab: t => { meTab = t; drawMe(); } };
+self.__loft = { toScreen: p => { const v = new T.Vector3(p.x, p.y, p.z).project(camera); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * HH]; }, phys, fx, draw, batchNow: () => batch(), batches: () => batches, setLevel, tick, info: () => renderer.info.render, cam, store, setMode, setLook, add, me: () => mine(), emote, select, nodes, walkTo, size, sitOn, tapP, put, actors, peers: o => onPeers(o), setTime, rooms: () => R, shuffleLook, setTab: t => { meTab = t; drawMe(); } };
 const hot = self.claude?.hot; if (hot) { hot.snapshot?.(() => ({ say: $('sayIn').value })); hot.ready?.(d => { if (d && typeof d.say === 'string') $('sayIn').value = d.say; }); }
 boot();
 })();
